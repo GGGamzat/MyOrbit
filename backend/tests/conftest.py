@@ -1,9 +1,13 @@
 import asyncio
 import os
 import random
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
+from email.utils import format_datetime
+from pathlib import Path
+from xml.sax.saxutils import escape
 
 import asyncpg
+import httpx
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
@@ -14,10 +18,62 @@ from sqlalchemy.pool import NullPool
 from app import models  # noqa: F401  (регистрирует таблицы в metadata)
 from app.config import settings
 from app.db import Base, get_session
-from app.deps import get_rng, get_today
+from app.deps import get_http_client, get_now, get_rng, get_today
 from app.main import app
+from app.news_sources import SOURCES
 
 FIXED_TODAY = date(2026, 12, 12)
+NEWS_NOW = datetime(2026, 12, 12, 12, 0, tzinfo=timezone.utc)  # «сейчас» для новостей: ровно полдень
+FIXTURES_DIR = Path(__file__).parent / "fixtures"
+
+
+def rss_xml(items: list[tuple[str, str, datetime]]) -> bytes:
+    """Минимальная RSS-лента из (заголовок, ссылка, время публикации)."""
+    body = "".join(
+        f"<item><title>{escape(title)}</title><link>{escape(link)}</link>"
+        f"<pubDate>{format_datetime(published)}</pubDate></item>"
+        for title, link, published in items
+    )
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        f'<rss version="2.0"><channel><title>t</title>{body}</channel></rss>'
+    ).encode("utf-8")
+
+
+class FeedServer:
+    """Подмена сети для httpx.MockTransport: что отвечать на каждый URL ленты и сколько было запросов.
+    URL, для которого ответ не задан, ведёт себя как недоступный источник (ConnectError):
+    тесты не могут случайно сходить в реальную сеть."""
+
+    def __init__(self) -> None:
+        self._routes: dict[str, tuple[int, bytes] | Exception] = {}
+        self.calls: list[str] = []
+
+    @staticmethod
+    def _key(url: str) -> str:
+        return str(httpx.URL(url))
+
+    def serve(self, url: str, content: bytes | str, status: int = 200) -> None:
+        data = content.encode("utf-8") if isinstance(content, str) else content
+        self._routes[self._key(url)] = (status, data)
+
+    def fail(self, url: str, exc: Exception | None = None) -> None:
+        self._routes[self._key(url)] = exc or httpx.ConnectError("сеть недоступна")
+
+    def fail_all(self) -> None:
+        for source in SOURCES:
+            self.fail(source.url)
+
+    def handle(self, request: httpx.Request) -> httpx.Response:
+        key = str(request.url)
+        self.calls.append(key)
+        route = self._routes.get(key)
+        if route is None:
+            raise httpx.ConnectError("сеть недоступна")
+        if isinstance(route, Exception):
+            raise route
+        status, data = route
+        return httpx.Response(status, content=data)
 
 
 class SequenceRng:
@@ -88,7 +144,17 @@ async def engine(test_db_url):
 
 
 @pytest_asyncio.fixture
-async def client(engine):
+async def feed_server():
+    """Mock-сеть для лент. По умолчанию все ленты недоступны; ответы задаёт тест."""
+    server = FeedServer()
+    http = httpx.AsyncClient(transport=httpx.MockTransport(server.handle))
+    app.dependency_overrides[get_http_client] = lambda: http
+    yield server
+    await http.aclose()
+
+
+@pytest_asyncio.fixture
+async def client(engine, feed_server):
     maker = async_sessionmaker(engine, expire_on_commit=False)
 
     async def override_session():
@@ -101,6 +167,7 @@ async def client(engine):
 
     app.dependency_overrides[get_session] = override_session
     app.dependency_overrides[get_today] = lambda: FIXED_TODAY
+    app.dependency_overrides[get_now] = lambda: NEWS_NOW
     app.dependency_overrides[get_rng] = lambda: default_rng
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
         yield c
@@ -155,3 +222,49 @@ def check(client):
         return await client.put(f"/api/habits/{habit_id}/checks/{day}", json={"done": done})
 
     return _check
+
+
+@pytest.fixture
+def news_now() -> datetime:
+    return NEWS_NOW
+
+
+@pytest.fixture
+def set_now():
+    """Двигает «сейчас» для новостей: проверка TTL, cooldown и устаревшего кэша."""
+
+    def _set(moment: datetime) -> None:
+        app.dependency_overrides[get_now] = lambda: moment
+
+    return _set
+
+
+@pytest.fixture
+def make_rss():
+    return rss_xml
+
+
+@pytest.fixture
+def fixture_bytes():
+    def _load(name: str) -> bytes:
+        return (FIXTURES_DIR / name).read_bytes()
+
+    return _load
+
+
+@pytest.fixture
+def serve_feed(feed_server):
+    """serve_feed(источник, ("slug", возраст_в_минутах), ...): лента с записями «<id>:<slug>»."""
+
+    def _serve(source, *entries: tuple[str, int]) -> None:
+        feed_server.serve(
+            source.url,
+            rss_xml(
+                [
+                    (f"{source.id}:{slug}", f"https://news.test/{source.id}/{slug}", NEWS_NOW - timedelta(minutes=age))
+                    for slug, age in entries
+                ]
+            ),
+        )
+
+    return _serve

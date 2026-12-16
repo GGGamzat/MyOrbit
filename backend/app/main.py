@@ -1,11 +1,21 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
+from app.deps import close_http_client
 from app.errors import register_exception_handlers
-from app.routers import calendar, dice, habits, health, horoscope, interests, profile, tarot
+from app.routers import adaptation, calendar, dice, habits, health, horoscope, interests, news, profile, tarot
 
-app = FastAPI(title="Личный календарь и новости: API", version="0.3.0")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    yield
+    await close_http_client()  # общий HTTP-клиент для лент закрываем при остановке
+
+
+app = FastAPI(title="Личный календарь и новости: API", version="0.5.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -24,3 +34,5 @@ app.include_router(calendar.router)
 app.include_router(horoscope.router)
 app.include_router(tarot.router)
 app.include_router(dice.router)
+app.include_router(news.router)
+app.include_router(adaptation.router)

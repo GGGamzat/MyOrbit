@@ -339,3 +339,155 @@ class DiceHistoryOut(EntertainmentOut):
     limit: int
     allowed_sides: list[int]
     rolls: list[DiceRollItem]  # новые первыми
+
+
+# ---------- Новости ----------
+
+FeedbackValue = Literal["interesting", "not_interesting"]
+
+
+class NewsFactorOut(BaseModel):
+    id: str            # interest | recency | diversity | feedback
+    title: str
+    weight: float      # вес фактора (у штрафа отрицательный)
+    value: float       # значение фактора для этой новости
+    contribution: float  # вклад в балл = вес × значение
+
+
+class NewsItemOut(BaseModel):
+    id: str            # url_hash: стабильный идентификатор новости, он же id для отметок
+    title: str
+    url: str
+    source_id: str
+    source_title: str
+    category: str
+    category_title: str
+    published_at: datetime
+    rank: int
+    score: float
+    reasons: list[str]
+    breakdown: list[NewsFactorOut]
+    feedback: FeedbackValue | None                 # отметка пользователя на эту новость
+    position_without_adaptation: int | None        # место в подборке без отметок; null: дальше BASELINE_DEPTH
+
+
+class NewsSourceOut(BaseModel):
+    id: str
+    title: str
+    category: str
+    language: str
+    status: Literal["ok", "error"]
+    last_attempt_at: datetime | None
+    last_success_at: datetime | None
+    error: str | None
+
+
+class NewsProfileSnapshotOut(BaseModel):
+    """Какие данные профиля использованы при подборе."""
+
+    interests: list[str]
+    mode: Literal["personalized", "chronological"]
+    profile_updated_at: datetime
+
+
+class NewsAdaptationOut(BaseModel):
+    """Какие отметки повлияли на этот ответ."""
+
+    applied: bool            # true: хотя бы одна ненулевая поправка участвовала в подборе
+    marks_total: int
+    marks_interesting: int
+    marks_not_interesting: int
+    active_weights: int      # число ненулевых поправок категорий и источников
+    items_moved: int         # сколько показанных новостей стоят не там, где стояли бы без адаптации
+    summary: str
+
+
+class NewsOut(BaseModel):
+    items: list[NewsItemOut]
+    sources: list[NewsSourceOut]
+    fetched_at: datetime | None  # последний успешный опрос любой ленты; null, если успехов не было
+    stale: bool                  # true: ни одна лента не ответила в последней попытке, показан кэш
+    profile_snapshot: NewsProfileSnapshotOut
+    adaptation: NewsAdaptationOut
+    attribution: str
+
+
+class RankingFactorInfoOut(BaseModel):
+    id: str
+    title: str
+    weight: float
+    description: str
+    formula: str
+
+
+class RankingInfoOut(BaseModel):
+    factors: list[RankingFactorInfoOut]
+    parameters: dict[str, float | int]
+    tie_break: list[str]
+    notes: list[str]
+
+
+# ---------- Адаптация подборки ----------
+
+
+class FeedbackIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    value: FeedbackValue
+
+
+class FeedbackOut(BaseModel):
+    id: str
+    value: FeedbackValue
+    title: str
+    url: str
+    category: str
+    category_title: str
+    source_id: str
+    source_title: str
+    marked_at: datetime
+
+
+class RecentFeedbackOut(FeedbackOut):
+    pass
+
+
+class AdaptationWeightOut(BaseModel):
+    id: str
+    title: str
+    weight: float            # эффективный: с затуханием и пределом; именно он участвует в подборе
+    at_limit: bool           # упёрт в предел: новые отметки в ту же сторону уже ничего не добавят
+    interesting_count: int   # действующие отметки
+    not_interesting_count: int
+    updated_at: datetime     # когда вес менялся в последний раз (от этого момента считается затухание)
+
+
+class AdaptationRulesOut(BaseModel):
+    category_step: float
+    source_step: float
+    category_max: float
+    source_max: float
+    half_life_days: float
+    min_effective_weight: float
+    feedback_weight: float
+    feedback_clamp: float
+    baseline_depth: int
+
+
+class AdaptationOut(BaseModel):
+    as_of: datetime
+    applied: bool
+    marks_total: int
+    marks_interesting: int
+    marks_not_interesting: int
+    categories: list[AdaptationWeightOut]
+    sources: list[AdaptationWeightOut]
+    recent_feedback: list[RecentFeedbackOut]
+    rules: AdaptationRulesOut
+    notes: list[str]
+
+
+class AdaptationResetOut(BaseModel):
+    removed_marks: int
+    removed_weights: int
+    reset_at: datetime

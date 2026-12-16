@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Тестовый Atom</title>
+  <id>urn:uuid:feed</id>
+  <updated>2026-12-12T11:00:00Z</updated>
+  <entry>
+    <title type="html">Атом: первая запись</title>
+    <link rel="replies" href="https://atom.test/p/1/comments"/>
+    <link rel="alternate" type="text/html" href="https://atom.test/p/1"/>
+    <id>urn:uuid:1</id>
+    <published>2026-12-12T09:00:00Z</published>
+    <updated>2026-12-12T11:00:00Z</updated>
+  </entry>
+  <entry>
+    <title>Атом: только updated</title>
+    <link href="https://atom.test/p/2"/>
+    <id>urn:uuid:2</id>
+    <updated>2026-12-12T12:30:00+02:00</updated>
+  </entry>
+  <entry>
+    <title>Атом: нет ссылки</title>
+    <id>urn:uuid:3</id>
+    <published>2026-12-12T09:00:00Z</published>
+  </entry>
+</feed>
