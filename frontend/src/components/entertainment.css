@@ -1,0 +1,51 @@
+/* Стили плитки «Развлечения». Цвета берутся из переменных плитки (--accent, --accent-soft) и styles.css. */
+
+.fun-block { display: grid; gap: 10px; padding-top: 14px; border-top: 1px dashed var(--border); min-width: 0; }
+.fun-block:first-child { border-top: 0; padding-top: 0; }
+.fun-block__title { font-size: 1rem; font-weight: 800; }
+.fun-block h4 { margin: 0; }
+
+.disclaimer { font-size: 0.85rem; color: var(--muted); background: #f7f8fb; border-left: 4px solid var(--accent); border-radius: 6px; padding: 8px 10px; }
+.fun-rules { font-size: 0.88rem; color: var(--muted); }
+.fun-notice { min-height: 1.3em; font-weight: 700; color: var(--accent); }
+
+/* ---------- Гороскоп ---------- */
+.horoscope__sign { font-weight: 800; font-size: 1.05rem; }
+.horoscope__symbol { font-size: 1.4rem; vertical-align: -2px; }
+.horoscope__general { font-size: 1.02rem; }
+.horoscope__areas { display: grid; gap: 8px; margin: 0; }
+.horoscope__area { background: #f7f8fb; border-radius: 10px; padding: 8px 12px; }
+.horoscope__area dt { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 700; }
+.horoscope__area dd { margin: 2px 0 0; }
+.intention { background: var(--accent-soft); border-radius: 12px; padding: 10px 14px; display: grid; gap: 2px; }
+.intention__title { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); }
+
+/* ---------- Таро ---------- */
+.tarot-card { max-width: 100%; border: 2px solid var(--accent); border-radius: 14px; padding: 14px 16px; background: linear-gradient(160deg, var(--accent-soft), #fff 70%); display: grid; gap: 6px; }
+.tarot-card__name { font-size: 1.3rem; font-weight: 800; color: var(--accent); }
+.tarot-back { border: 2px dashed #c4c9d8; border-radius: 14px; padding: 18px; display: grid; justify-items: center; gap: 4px; color: var(--muted); background: repeating-linear-gradient(135deg, #fff, #fff 10px, #fafbfd 10px, #fafbfd 20px); }
+.tarot-back__mark { font-size: 1.8rem; color: var(--accent); }
+.tarot-card[data-fresh='true'] { animation: card-reveal 0.6s ease-out; }
+@keyframes card-reveal {
+  from { transform: perspective(600px) rotateY(90deg); opacity: 0; }
+  to { transform: perspective(600px) rotateY(0); opacity: 1; }
+}
+
+/* ---------- Кубик ---------- */
+.dice-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; }
+.dice-select { border: 1px solid #8a90a6; border-radius: 10px; padding: 9px 12px; min-height: 42px; background: #fff; min-width: 96px; }
+.dice-result { display: block; min-height: 3.2rem; }
+.dice-result__pop { display: inline-flex; align-items: center; gap: 12px; font-weight: 700; animation: dice-pop 0.3s ease-out; }
+.dice-result__num { display: grid; place-items: center; min-width: 52px; height: 52px; padding: 0 8px; border-radius: 12px; background: var(--accent); color: #fff; font-size: 1.6rem; font-weight: 800; }
+@keyframes dice-pop {
+  from { transform: scale(0.7); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+.dice-history { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.dice-history li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.dice-history__roll { font-weight: 700; }
+
+/* Пользователь просил поменьше анимации: результат появляется сразу, без переворота и «подпрыгивания» */
+@media (prefers-reduced-motion: reduce) {
+  .tarot-card[data-fresh='true'], .dice-result__pop { animation: none; }
+}

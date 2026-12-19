@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.deps import close_http_client
 from app.errors import register_exception_handlers
-from app.routers import adaptation, calendar, dice, habits, health, horoscope, interests, news, profile, tarot
+from app.routers import adaptation, calendar, dice, habits, health, horoscope, interests, news, profile, tarot, today
 
 
 @asynccontextmanager
@@ -27,6 +27,7 @@ app.add_middleware(
 register_exception_handlers(app)
 
 app.include_router(health.router)
+app.include_router(today.router)
 app.include_router(interests.router)
 app.include_router(profile.router)
 app.include_router(habits.router)
